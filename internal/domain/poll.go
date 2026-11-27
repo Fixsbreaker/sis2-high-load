@@ -39,6 +39,7 @@ var (
 	ErrUnauthorizedClose   = errors.New("only the poll creator can manually close the poll")
 	ErrInvalidPollInput    = errors.New("poll needs a creator, a title of 1-200 characters, 2-10 non-empty options of up to 100 characters and a future expiry")
 	ErrInvalidVoteInput    = errors.New("vote needs a poll_id and a user_id of up to 128 characters")
+	ErrUnavailable         = errors.New("service temporarily unavailable, retry the request")
 	ErrIdempotencyKeyReuse = errors.New("idempotency key was already used with different request parameters")
 )
 

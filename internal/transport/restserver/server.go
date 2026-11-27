@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"sync/atomic"
 	"time"
@@ -257,6 +258,9 @@ func writeJSONError(w http.ResponseWriter, status int, message string) {
 
 func writeDomainErrorAsJSON(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, domain.ErrUnavailable):
+		log.Printf("[REST] %v", err)
+		writeJSONError(w, http.StatusServiceUnavailable, domain.ErrUnavailable.Error())
 	case errors.Is(err, domain.ErrPollNotFound):
 		writeJSONError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, domain.ErrDuplicateConflict):

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -12,20 +13,33 @@ import (
 
 	"polls-service/internal/domain"
 	"polls-service/internal/storage"
-	"polls-service/internal/worker"
 )
 
 // PollService implements both the "Poll Read Svc (L1 Cache + Singleflight)" and the
 // "Voting Svc (Atomic Check + Async Kafka Event)" from the SIS #1 architecture diagram.
 type PollService struct {
-	redisStore   *storage.MemoryStore
+	durable      DurableStore // nil: no PostgreSQL, as in SIS #2
+	live         LiveStore
+	simulateRTT  bool // only the in-memory store needs a pretend network round trip
 	l1Cache      *storage.LocalPollCache
 	requestGroup singleflight.Group
-	batchWorker  *worker.BatchAggregatorWorker
+	publisher    VotePublisher // nil: votes are not persisted
 	l1Hits       atomic.Int64
 	l1Misses     atomic.Int64
 	redisFetches atomic.Int64
 }
+
+// DurableStore is PostgreSQL (pgstore.Store). Redis stays the source of truth for the vote
+// check of live polls; PostgreSQL keeps polls and votes and serves polls that Redis lost.
+type DurableStore interface {
+	SavePoll(ctx context.Context, poll domain.Poll) error
+	ClosePoll(ctx context.Context, pollID string) error
+	LoadPoll(ctx context.Context, pollID string) (domain.Poll, error)
+	UserVote(ctx context.Context, pollID, userID string) (int32, bool, error)
+}
+
+// UseDurableStore connects PostgreSQL. Call it before the service handles requests.
+func (s *PollService) UseDurableStore(d DurableStore) { s.durable = d }
 
 // Simulated network round trips to Redis. The store lives in process memory, so without them
 // an operation would cost nothing. They sit below the transport layer, so REST and gRPC pay
@@ -35,16 +49,38 @@ const (
 	simulatedReadRTT = 300 * time.Microsecond
 )
 
-// NewPollService wires together the L1 Cache, Singleflight deduplicator, Redis Store, and Kafka Batch Worker.
+// LiveStore holds the state that decides whether a vote counts: Redis (redisstore.Store),
+// or the in-memory model of SIS #2 (storage.MemoryStore).
+type LiveStore interface {
+	CreatePoll(ctx context.Context, poll domain.Poll, idempotencyKey string) (domain.Poll, error)
+	AtomicCheckAndVote(ctx context.Context, input domain.CastVoteInput, now time.Time) (domain.CastVoteOutput, error)
+	GetPoll(ctx context.Context, pollID string, now time.Time) (domain.Poll, error)
+	GetUserVote(ctx context.Context, pollID, userID string) (int32, bool, error)
+	ClosePoll(ctx context.Context, pollID, userID string) (domain.Poll, error)
+}
+
+// VotePublisher hands a counted vote over to the Batch Aggregator Worker: Kafka
+// (kafkabus.Publisher), or the in-process queue of SIS #2.
+type VotePublisher interface {
+	PublishVote(ctx context.Context, event domain.VoteEvent) error
+	// RedeliversReplays reports whether a replayed vote must be published again. A publisher
+	// that can fail needs it: the client's retry is what repairs a lost event. The database
+	// ignores the duplicates.
+	RedeliversReplays() bool
+}
+
+// NewPollService wires together the L1 cache, singleflight, the live store and the publisher.
 func NewPollService(
-	redisStore *storage.MemoryStore,
+	live LiveStore,
 	l1Cache *storage.LocalPollCache,
-	batchWorker *worker.BatchAggregatorWorker,
+	publisher VotePublisher,
 ) *PollService {
+	_, simulated := live.(*storage.MemoryStore)
 	return &PollService{
-		redisStore:  redisStore,
+		live:        live,
+		simulateRTT: simulated,
 		l1Cache:     l1Cache,
-		batchWorker: batchWorker,
+		publisher:   publisher,
 	}
 }
 
@@ -89,9 +125,16 @@ func (s *PollService) CreatePoll(ctx context.Context, input domain.CreatePollInp
 		Options:    pollOptions,
 	}
 
-	savedPoll, err := s.redisStore.CreatePoll(newPoll, input.IdempotencyKey)
+	savedPoll, err := s.live.CreatePoll(ctx, newPoll, input.IdempotencyKey)
 	if err != nil {
 		return domain.Poll{}, err
+	}
+	// The poll must be in PostgreSQL before its votes (foreign key). If this fails, the client
+	// retries with the same idempotency key, gets the same poll from Redis and saves it again.
+	if s.durable != nil {
+		if err := s.durable.SavePoll(ctx, savedPoll); err != nil {
+			return domain.Poll{}, err
+		}
 	}
 	s.l1Cache.Set(savedPoll)
 	return savedPoll, nil
@@ -134,22 +177,25 @@ func (s *PollService) CastVote(ctx context.Context, input domain.CastVoteInput) 
 	}
 
 	now := time.Now().UTC()
-	output, err := s.redisStore.AtomicCheckAndVote(input, now)
+	output, err := s.live.AtomicCheckAndVote(ctx, input, now)
 	if err != nil {
 		return domain.CastVoteOutput{}, err
 	}
 
-	time.Sleep(simulatedVoteRTT)
+	s.pause(simulatedVoteRTT)
 
-	// Only publish an async VoteCast event to Kafka if this was a brand-new vote (not an idempotent replay)
-	if !output.IdempotentHit && s.batchWorker != nil {
-		s.batchWorker.PublishVoteCast(domain.VoteEvent{
+	if s.publisher != nil && (!output.IdempotentHit || s.publisher.RedeliversReplays()) {
+		// If this fails, the vote is counted but the client is told to retry. The retry is a
+		// replay, which publishes the event again.
+		if err := s.publisher.PublishVote(ctx, domain.VoteEvent{
 			PollID:         input.PollID,
 			UserID:         input.UserID,
 			OptionID:       input.OptionID,
 			IdempotencyKey: input.IdempotencyKey,
 			CreatedAt:      now,
-		})
+		}); err != nil {
+			return domain.CastVoteOutput{}, err
+		}
 	}
 
 	return output, nil
@@ -164,13 +210,19 @@ func (s *PollService) GetPollResults(ctx context.Context, pollID string, userID 
 		return domain.PollResultsView{}, err
 	}
 
-	poll, err := s.getPollWithSingleflight(pollID)
+	poll, err := s.getPollWithSingleflight(ctx, pollID)
+	if errors.Is(err, domain.ErrPollNotFound) && s.durable != nil {
+		return s.resultsFromDatabase(ctx, pollID, userID)
+	}
 	if err != nil {
 		return domain.PollResultsView{}, err
 	}
 
-	votedOptionID, hasVoted := s.redisStore.GetUserVote(pollID, userID)
-	time.Sleep(simulatedReadRTT)
+	votedOptionID, hasVoted, err := s.live.GetUserVote(ctx, pollID, userID)
+	if err != nil {
+		return domain.PollResultsView{}, err
+	}
+	s.pause(simulatedReadRTT)
 
 	if poll.IsExpired(time.Now().UTC()) {
 		poll.Status = domain.PollStatusCompleted
@@ -190,12 +242,38 @@ func (s *PollService) ClosePoll(ctx context.Context, pollID string, userID strin
 		return domain.Poll{}, err
 	}
 
-	closedPoll, err := s.redisStore.ClosePoll(pollID, userID)
+	closedPoll, err := s.live.ClosePoll(ctx, pollID, userID)
 	if err != nil {
 		return domain.Poll{}, err
 	}
+	if s.durable != nil {
+		if err := s.durable.ClosePoll(ctx, pollID); err != nil {
+			return domain.Poll{}, err
+		}
+	}
 	s.l1Cache.Set(closedPoll)
 	return closedPoll, nil
+}
+
+// resultsFromDatabase serves a poll that Redis does not have: the poll itself may come from a
+// replica (Q1), the caller's own vote must come from the primary (Q2). It is not put into the
+// L1 cache, which would make it look like a Redis poll for the next second.
+func (s *PollService) resultsFromDatabase(ctx context.Context, pollID, userID string) (domain.PollResultsView, error) {
+	poll, err := s.durable.LoadPoll(ctx, pollID)
+	if err != nil {
+		return domain.PollResultsView{}, err
+	}
+	var option int32
+	var voted bool
+	if userID != "" {
+		if option, voted, err = s.durable.UserVote(ctx, pollID, userID); err != nil {
+			return domain.PollResultsView{}, err
+		}
+	}
+	if poll.IsExpired(time.Now().UTC()) {
+		poll.Status = domain.PollStatusCompleted
+	}
+	return domain.PollResultsView{Poll: poll, HasVoted: voted, UserVotedOptionID: option, StatusText: poll.Status.String()}, nil
 }
 
 // CacheMetrics returns L1 cache hit/miss and Singleflight Redis fetch counters for verification.
@@ -203,7 +281,13 @@ func (s *PollService) CacheMetrics() (l1Hits int64, l1Misses int64, redisFetches
 	return s.l1Hits.Load(), s.l1Misses.Load(), s.redisFetches.Load()
 }
 
-func (s *PollService) getPollWithSingleflight(pollID string) (domain.Poll, error) {
+func (s *PollService) pause(d time.Duration) {
+	if s.simulateRTT {
+		time.Sleep(d)
+	}
+}
+
+func (s *PollService) getPollWithSingleflight(ctx context.Context, pollID string) (domain.Poll, error) {
 	if cachedPoll, found := s.l1Cache.Get(pollID); found {
 		s.l1Hits.Add(1)
 		return cachedPoll, nil
@@ -217,7 +301,11 @@ func (s *PollService) getPollWithSingleflight(pollID string) (domain.Poll, error
 			return cachedPoll, nil
 		}
 		s.redisFetches.Add(1)
-		freshPoll, fetchErr := s.redisStore.GetPollFromRedis(pollID, time.Now().UTC())
+		// The fetch is shared by every waiting request, so one of them giving up must not
+		// cancel it for the others.
+		fetchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+		defer cancel()
+		freshPoll, fetchErr := s.live.GetPoll(fetchCtx, pollID, time.Now().UTC())
 		if fetchErr != nil {
 			return domain.Poll{}, fetchErr
 		}

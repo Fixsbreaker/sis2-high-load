@@ -1,12 +1,18 @@
 package worker
 
 import (
+	"context"
 	"sync"
 	"time"
 
 	"polls-service/internal/domain"
-	"polls-service/internal/storage"
 )
+
+// VoteSink is where the worker writes its batches: the in-memory table of SIS #2, or
+// PostgreSQL (pgstore.Sink). It must be safe for concurrent use.
+type VoteSink interface {
+	PersistVoteBatch(batch []domain.VoteEvent)
+}
 
 // BatchAggregatorWorker implements the "Apache Kafka (Topic: votes-events) -> Batch Aggregator Worker"
 // pipeline from SIS #1:
@@ -15,7 +21,7 @@ import (
 //     into PostgreSQL (`votes` partitioned table + `poll_options`).
 type BatchAggregatorWorker struct {
 	eventChannel  chan domain.VoteEvent
-	store         *storage.MemoryStore
+	store         VoteSink
 	flushInterval time.Duration
 	maxBatchSize  int
 	wg            sync.WaitGroup
@@ -25,7 +31,7 @@ type BatchAggregatorWorker struct {
 
 // NewBatchAggregatorWorker creates an asynchronous event consumer and batch writer.
 func NewBatchAggregatorWorker(
-	store *storage.MemoryStore,
+	store VoteSink,
 	queueCapacity int,
 	flushInterval time.Duration,
 	maxBatchSize int,
@@ -37,6 +43,15 @@ func NewBatchAggregatorWorker(
 		maxBatchSize:  maxBatchSize,
 	}
 }
+
+// PublishVote implements service.VotePublisher for the in-process queue.
+func (w *BatchAggregatorWorker) PublishVote(_ context.Context, event domain.VoteEvent) error {
+	w.PublishVoteCast(event)
+	return nil
+}
+
+// RedeliversReplays is false: the in-process queue cannot fail, so an event is sent once.
+func (w *BatchAggregatorWorker) RedeliversReplays() bool { return false }
 
 // PublishVoteCast enqueues a VoteEvent into the in-memory Kafka topic `votes-events`.
 // An event that cannot be queued (buffer full, or worker already stopped) is written

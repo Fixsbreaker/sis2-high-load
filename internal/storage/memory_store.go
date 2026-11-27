@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"context"
 	"sync"
 	"time"
 
@@ -42,7 +43,7 @@ func NewMemoryStore() *MemoryStore {
 // The idempotency key is scoped to the creator, so two users can never collide on it.
 // A retry with the same key returns the existing poll; the same key with a different
 // title or options is a client bug and returns ErrIdempotencyKeyReuse.
-func (s *MemoryStore) CreatePoll(poll domain.Poll, idempotencyKey string) (domain.Poll, error) {
+func (s *MemoryStore) CreatePoll(_ context.Context, poll domain.Poll, idempotencyKey string) (domain.Poll, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -83,7 +84,7 @@ func (s *MemoryStore) CreatePoll(poll domain.Poll, idempotencyKey string) (domai
 //     - If user already voted for the SAME option -> returns idempotent success (no +1).
 //     - If user already voted for a DIFFERENT option -> returns ErrDuplicateConflict.
 //  4. Records HSET `poll:{id}:voters` user_id = option_id and HINCRBY `poll:{id}:counts` option_id +1.
-func (s *MemoryStore) AtomicCheckAndVote(input domain.CastVoteInput, now time.Time) (domain.CastVoteOutput, error) {
+func (s *MemoryStore) AtomicCheckAndVote(_ context.Context, input domain.CastVoteInput, now time.Time) (domain.CastVoteOutput, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -158,8 +159,8 @@ func (s *MemoryStore) AtomicCheckAndVote(input domain.CastVoteInput, now time.Ti
 	return output, nil
 }
 
-// GetPollFromRedis retrieves the current poll metadata and live option counts from Redis.
-func (s *MemoryStore) GetPollFromRedis(pollID string, now time.Time) (domain.Poll, error) {
+// GetPoll retrieves the current poll metadata and live option counts.
+func (s *MemoryStore) GetPoll(_ context.Context, pollID string, now time.Time) (domain.Poll, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -176,23 +177,23 @@ func (s *MemoryStore) GetPollFromRedis(pollID string, now time.Time) (domain.Pol
 }
 
 // GetUserVote checks `poll:{id}:voters` to see if a specific user has already voted.
-func (s *MemoryStore) GetUserVote(pollID string, userID string) (int32, bool) {
+func (s *MemoryStore) GetUserVote(_ context.Context, pollID string, userID string) (int32, bool, error) {
 	if userID == "" {
-		return 0, false
+		return 0, false, nil
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	bucket, exists := s.polls[pollID]
 	if !exists {
-		return 0, false
+		return 0, false, nil
 	}
 	optionID, voted := bucket.voters[userID]
-	return optionID, voted
+	return optionID, voted, nil
 }
 
 // ClosePoll marks a poll as completed if requested by its creator.
-func (s *MemoryStore) ClosePoll(pollID string, userID string) (domain.Poll, error) {
+func (s *MemoryStore) ClosePoll(_ context.Context, pollID string, userID string) (domain.Poll, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 

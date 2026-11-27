@@ -3,6 +3,7 @@ package grpcserver
 import (
 	"context"
 	"errors"
+	"log"
 	"net"
 	"sync/atomic"
 	"time"
@@ -193,6 +194,9 @@ func toProtoOptions(options []domain.PollOption) []*pollspb.PollOptionProto {
 // toStatusError maps domain errors to gRPC status codes, which grpc-go sends in the trailers.
 func toStatusError(err error) error {
 	switch {
+	case errors.Is(err, domain.ErrUnavailable):
+		log.Printf("[gRPC] %v", err)
+		return status.Error(codes.Unavailable, domain.ErrUnavailable.Error())
 	case errors.Is(err, domain.ErrPollNotFound):
 		return status.Error(codes.NotFound, err.Error())
 	case errors.Is(err, domain.ErrDuplicateConflict):
