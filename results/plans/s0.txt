@@ -1,0 +1,232 @@
+==================== Q1_results ====================
+SELECT p.creator_id, p.title, p.status, p.created_at, p.expires_at, p.total_votes,
+       o.option_id, o.text, o.position, o.vote_count
+FROM polls p
+JOIN poll_options o ON o.poll_id = p.poll_id
+WHERE p.poll_id = $1
+ORDER BY o.position
+
+Gather Merge  (cost=42436.17..42436.63 rows=4 width=126) (actual time=54.298..54.341 rows=5 loops=1)
+  Workers Planned: 2
+  Workers Launched: 2
+  Buffers: shared hit=131 read=28314
+  I/O Timings: shared read=31.148
+  ->  Sort  (cost=41436.14..41436.15 rows=2 width=126) (actual time=50.631..50.631 rows=2 loops=3)
+        Sort Key: o."position"
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=131 read=28314
+        I/O Timings: shared read=31.148
+        Worker 0:  Sort Method: quicksort  Memory: 25kB
+        Worker 1:  Sort Method: quicksort  Memory: 25kB
+        ->  Nested Loop  (cost=0.42..41436.13 rows=2 width=126) (actual time=19.508..50.609 rows=2 loops=3)
+              Buffers: shared hit=117 read=28314
+              I/O Timings: shared read=31.148
+              ->  Parallel Seq Scan on poll_options o  (cost=0.00..41430.83 rows=2 width=53) (actual time=19.491..50.580 rows=2 loops=3)
+                    Filter: (poll_id = '79923e4c-2ef6-ae56-2015-5533d7725eca'::uuid)
+                    Rows Removed by Filter: 833332
+                    Buffers: shared hit=96 read=28314
+                    I/O Timings: shared read=31.148
+              ->  Index Scan using polls_pkey on polls p  (cost=0.42..2.64 rows=1 width=105) (actual time=0.013..0.013 rows=1 loops=5)
+                    Index Cond: (poll_id = '79923e4c-2ef6-ae56-2015-5533d7725eca'::uuid)
+                    Buffers: shared hit=21
+Settings: effective_cache_size = '1536MB', work_mem = '8MB', random_page_cost = '1.1', jit = 'off'
+Planning Time: 0.069 ms
+Execution Time: 54.363 ms
+
+==================== Q2_has_voted ====================
+SELECT option_id FROM votes WHERE poll_id = $1 AND user_id = $2
+
+Index Scan using votes_pkey on votes  (cost=0.56..2.78 rows=1 width=4) (actual time=0.008..0.008 rows=1 loops=1)
+  Index Cond: ((poll_id = '79923e4c-2ef6-ae56-2015-5533d7725eca'::uuid) AND (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid))
+  Buffers: shared hit=5
+Settings: effective_cache_size = '1536MB', work_mem = '8MB', random_page_cost = '1.1', jit = 'off'
+Planning Time: 0.014 ms
+Execution Time: 0.014 ms
+
+==================== Q3_recount ====================
+SELECT option_id, count(*) FROM votes WHERE poll_id = $1 GROUP BY option_id
+
+HashAggregate  (cost=259.81..259.86 rows=5 width=12) (actual time=3.448..3.449 rows=5 loops=1)
+  Group Key: option_id
+  Batches: 1  Memory Usage: 24kB
+  Buffers: shared hit=5034
+  ->  Index Scan using votes_pkey on votes  (cost=0.56..258.66 rows=229 width=4) (actual time=0.020..3.007 rows=5000 loops=1)
+        Index Cond: (poll_id = '79923e4c-2ef6-ae56-2015-5533d7725eca'::uuid)
+        Buffers: shared hit=5034
+Settings: effective_cache_size = '1536MB', work_mem = '8MB', random_page_cost = '1.1', jit = 'off'
+Planning Time: 0.058 ms
+Execution Time: 3.469 ms
+
+==================== Q4_user_history ====================
+SELECT poll_id, option_id, created_at FROM votes
+WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20
+
+Limit  (cost=140993.06..140993.07 rows=6 width=28) (actual time=89.159..89.161 rows=9 loops=1)
+  Buffers: shared hit=59922
+  ->  Sort  (cost=140993.06..140993.07 rows=6 width=28) (actual time=89.157..89.158 rows=9 loops=1)
+        Sort Key: created_at DESC
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=59922
+        ->  Index Scan using votes_pkey on votes  (cost=0.56..140992.98 rows=6 width=28) (actual time=19.831..89.134 rows=9 loops=1)
+              Index Cond: (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid)
+              Buffers: shared hit=59922
+Settings: effective_cache_size = '1536MB', work_mem = '8MB', random_page_cost = '1.1', jit = 'off'
+Planning Time: 0.052 ms
+Execution Time: 89.210 ms
+
+==================== Q5_expired ====================
+SELECT poll_id FROM polls WHERE status = 0 AND expires_at <= $1
+ORDER BY expires_at LIMIT 500
+
+Limit  (cost=14423.34..14481.67 rows=500 width=24) (actual time=19.214..19.342 rows=500 loops=1)
+  Buffers: shared hit=8615 read=72
+  I/O Timings: shared read=0.355
+  ->  Gather Merge  (cost=14423.34..22315.69 rows=67644 width=24) (actual time=19.213..19.301 rows=500 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=8615 read=72
+        I/O Timings: shared read=0.355
+        ->  Sort  (cost=13423.31..13507.87 rows=33822 width=24) (actual time=15.280..15.289 rows=167 loops=3)
+              Sort Key: expires_at
+              Sort Method: quicksort  Memory: 43kB
+              Buffers: shared hit=8615 read=72
+              I/O Timings: shared read=0.355
+              Worker 0:  Sort Method: quicksort  Memory: 31kB
+              Worker 1:  Sort Method: quicksort  Memory: 34kB
+              ->  Parallel Seq Scan on polls  (cost=0.00..11738.00 rows=33822 width=24) (actual time=0.033..15.190 rows=167 loops=3)
+                    Filter: ((expires_at <= '2026-11-01 00:00:00+00'::timestamp with time zone) AND (status = 0))
+                    Rows Removed by Filter: 166500
+                    Buffers: shared hit=8541 read=72
+                    I/O Timings: shared read=0.355
+Settings: effective_cache_size = '1536MB', work_mem = '8MB', random_page_cost = '1.1', jit = 'off'
+Planning Time: 0.050 ms
+Execution Time: 19.371 ms
+
+==================== Q6_creator_polls ====================
+SELECT poll_id, title, status, total_votes, created_at FROM polls
+WHERE creator_id = $1 ORDER BY created_at DESC LIMIT 20
+
+Limit  (cost=12217.23..12218.16 rows=8 width=81) (actual time=15.407..15.466 rows=10 loops=1)
+  Buffers: shared hit=8687
+  ->  Gather Merge  (cost=12217.23..12218.16 rows=8 width=81) (actual time=15.406..15.464 rows=10 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=8687
+        ->  Sort  (cost=11217.21..11217.22 rows=4 width=81) (actual time=11.752..11.753 rows=3 loops=3)
+              Sort Key: created_at DESC
+              Sort Method: quicksort  Memory: 26kB
+              Buffers: shared hit=8687
+              Worker 0:  Sort Method: quicksort  Memory: 25kB
+              Worker 1:  Sort Method: quicksort  Memory: 25kB
+              ->  Parallel Seq Scan on polls  (cost=0.00..11217.17 rows=4 width=81) (actual time=5.934..11.694 rows=3 loops=3)
+                    Filter: (creator_id = '0762982e-9485-275f-cf7b-959f2bb1a6e5'::uuid)
+                    Rows Removed by Filter: 166663
+                    Buffers: shared hit=8613
+Settings: effective_cache_size = '1536MB', work_mem = '8MB', random_page_cost = '1.1', jit = 'off'
+Planning Time: 0.048 ms
+Execution Time: 15.484 ms
+
+==================== Q7_recent_activity ====================
+SELECT count(*) FROM votes WHERE created_at >= $1 AND created_at < $2
+
+Aggregate  (cost=156100.40..156100.41 rows=1 width=8) (actual time=206.025..206.488 rows=1 loops=1)
+  Buffers: shared hit=2299 read=90645
+  I/O Timings: shared read=121.508
+  ->  Gather  (cost=1000.00..156100.40 rows=1 width=0) (actual time=205.914..206.432 rows=1130 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=2299 read=90645
+        I/O Timings: shared read=121.508
+        ->  Parallel Seq Scan on votes  (cost=0.00..155100.30 rows=1 width=0) (actual time=202.992..203.018 rows=377 loops=3)
+              Filter: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+              Rows Removed by Filter: 3314623
+              Buffers: shared hit=2299 read=90645
+              I/O Timings: shared read=121.508
+Settings: effective_cache_size = '1536MB', work_mem = '8MB', random_page_cost = '1.1', jit = 'off'
+Planning Time: 0.050 ms
+Execution Time: 206.505 ms
+
+==================== W1_save_vote_batch_1500 ====================
+WITH incoming AS (
+    SELECT * FROM unnest($1::uuid[], $2::uuid[], $3::int[], $4::timestamptz[])
+        AS t(poll_id, user_id, option_id, created_at)
+), inserted AS (
+    INSERT INTO votes (poll_id, user_id, option_id, created_at)
+    SELECT poll_id, user_id, option_id, created_at FROM incoming ORDER BY poll_id, user_id
+    ON CONFLICT (poll_id, user_id) DO NOTHING
+    RETURNING poll_id, option_id
+), per_option AS (
+    SELECT poll_id, option_id, count(*) AS n FROM inserted GROUP BY poll_id, option_id
+), updated_options AS (
+    UPDATE poll_options o SET vote_count = o.vote_count + d.n
+    FROM per_option d WHERE o.poll_id = d.poll_id AND o.option_id = d.option_id
+), updated_polls AS (
+    UPDATE polls p SET total_votes = p.total_votes + d.n
+    FROM (SELECT poll_id, sum(n) AS n FROM per_option GROUP BY poll_id) d
+    WHERE p.poll_id = d.poll_id
+)
+SELECT count(*) FROM inserted
+
+Aggregate  (cost=130689.35..130689.36 rows=1 width=8) (actual time=22.596..22.600 rows=1 loops=1)
+  Buffers: shared hit=14476 read=566 dirtied=1494 written=14
+  I/O Timings: shared read=3.666 write=0.076
+  CTE inserted
+    ->  Insert on votes  (cost=94.14..97.89 rows=1500 width=44) (actual time=1.490..22.241 rows=1500 loops=1)
+          Conflict Resolution: NOTHING
+          Conflict Arbiter Indexes: votes_pkey
+          Tuples Inserted: 1500
+          Conflicting Tuples: 0
+          Buffers: shared hit=14476 read=566 dirtied=1494 written=14
+          I/O Timings: shared read=3.666 write=0.076
+          ->  Sort  (cost=94.14..97.89 rows=1500 width=44) (actual time=0.656..0.736 rows=1500 loops=1)
+                Sort Key: t.poll_id, t.user_id
+                Sort Method: quicksort  Memory: 154kB
+                Buffers: shared hit=3
+                ->  Function Scan on t  (cost=0.01..15.01 rows=1500 width=44) (actual time=0.233..0.368 rows=1500 loops=1)
+  CTE per_option
+    ->  HashAggregate  (cost=41.25..43.25 rows=200 width=28) (actual time=0.381..0.490 rows=1385 loops=1)
+          Group Key: inserted_1.poll_id, inserted_1.option_id
+          Batches: 1  Memory Usage: 337kB
+          ->  CTE Scan on inserted inserted_1  (cost=0.00..30.00 rows=1500 width=20) (actual time=0.000..0.077 rows=1500 loops=1)
+  CTE updated_options
+    ->  Update on poll_options o  (cost=110442.00..129987.56 rows=0 width=0) (actual time=708.018..708.018 rows=0 loops=1)
+          Buffers: shared hit=8451 read=31069 dirtied=2652 written=24, temp read=16057 written=16057
+          I/O Timings: shared read=41.399 write=0.184, temp read=24.779 write=48.377
+          ->  Hash Join  (cost=110442.00..129987.56 rows=5 width=66) (actual time=532.487..684.037 rows=1385 loops=1)
+                Hash Cond: ((d.poll_id = o.poll_id) AND (d.option_id = o.option_id))
+                Buffers: shared read=28410, temp read=16057 written=16057
+                I/O Timings: shared read=29.985, temp read=24.779 write=48.377
+                ->  CTE Scan on per_option d  (cost=0.00..4.00 rows=200 width=80) (actual time=0.013..0.171 rows=1385 loops=1)
+                ->  Hash  (cost=53410.00..53410.00 rows=2500000 width=34) (actual time=531.860..531.860 rows=2500000 loops=1)
+                      Buffers: shared read=28410, temp written=16014
+                      I/O Timings: shared read=29.985, temp write=48.129
+                      ->  Seq Scan on poll_options o  (cost=0.00..53410.00 rows=2500000 width=34) (actual time=0.013..207.103 rows=2500000 loops=1)
+                            Buffers: shared read=28410
+                            I/O Timings: shared read=29.985
+  CTE updated_polls
+    ->  Update on polls p  (cost=5.42..526.90 rows=0 width=0) (actual time=21.011..21.011 rows=0 loops=1)
+          Buffers: shared hit=12637 read=870 dirtied=1932 written=24
+          I/O Timings: shared read=4.465 write=0.118
+          ->  Nested Loop  (cost=5.42..526.90 rows=200 width=86) (actual time=1.164..8.953 rows=1122 loops=1)
+                Buffers: shared hit=3621 read=867
+                I/O Timings: shared read=4.146
+                ->  Subquery Scan on d_1  (cost=5.00..9.50 rows=200 width=120) (actual time=1.138..1.559 rows=1122 loops=1)
+                      ->  HashAggregate  (cost=5.00..7.50 rows=200 width=48) (actual time=1.033..1.279 rows=1122 loops=1)
+                            Group Key: per_option.poll_id
+                            Batches: 1  Memory Usage: 337kB
+                            ->  CTE Scan on per_option  (cost=0.00..4.00 rows=200 width=24) (actual time=0.382..0.712 rows=1385 loops=1)
+                ->  Index Scan using polls_pkey on polls p  (cost=0.42..2.58 rows=1 width=30) (actual time=0.006..0.006 rows=1 loops=1122)
+                      Index Cond: (poll_id = d_1.poll_id)
+                      Buffers: shared hit=3621 read=867
+                      I/O Timings: shared read=4.146
+  ->  CTE Scan on inserted  (cost=0.00..30.00 rows=1500 width=0) (actual time=1.491..22.495 rows=1500 loops=1)
+        Buffers: shared hit=14476 read=566 dirtied=1494 written=14
+        I/O Timings: shared read=3.666 write=0.076
+Settings: effective_cache_size = '1536MB', work_mem = '8MB', random_page_cost = '1.1', jit = 'off'
+Planning:
+  Buffers: shared hit=25 read=3
+  I/O Timings: shared read=0.015
+Planning Time: 0.266 ms
+Trigger for constraint votes_poll_id_fkey on votes: time=13.558 calls=1500
+Execution Time: 766.567 ms
+

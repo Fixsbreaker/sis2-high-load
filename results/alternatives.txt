@@ -1,0 +1,117 @@
+Pager usage is off.
+Timing is off.
+=== 1. BRIN vs B-tree on votes.created_at (Q7) ===
+BEGIN
+CREATE INDEX
+  kind  |  size  
+--------+--------
+ b-tree | 212 MB
+ brin   | 384 kB
+(2 rows)
+
+                                                                              QUERY PLAN                                                                              
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.397..0.399 rows=1 loops=1)
+   Buffers: shared hit=80 read=2
+   I/O Timings: shared read=0.009
+   ->  Append (actual time=0.010..0.341 rows=1130 loops=1)
+         Buffers: shared hit=80 read=2
+         I/O Timings: shared read=0.009
+         ->  Index Only Scan using votes_p00_created_at_idx1 on votes_p00 votes_1 (actual time=0.010..0.017 rows=62 loops=1)
+               Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+               Heap Fetches: 62
+               Buffers: shared hit=5
+         ->  Index Only Scan using votes_p01_created_at_idx1 on votes_p01 votes_2 (actual time=0.008..0.016 rows=75 loops=1)
+               Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+               Heap Fetches: 75
+               Buffers: shared hit=5
+         ->  Index Only Scan using votes_p02_created_at_idx1 on votes_p02 votes_3 (actual time=0.008..0.013 rows=71 loops=1)
+               Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+               Heap Fetches: 17
+               Buffers: shared hit=5
+         ->  Index Only Scan using votes_p03_created_at_idx1 on votes_p03 votes_4 (actual time=0.007..0.012 rows=65 loops=1)
+               Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+               Heap Fetches: 14
+               Buffers: shared hit=5
+         ->  Index Only Scan using votes_p04_created_at_idx1 on votes_p04 votes_5 (actual time=0.008..0.014 rows=59 loops=1)
+               Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+               Heap Fetches: 59
+               Buffers: shared hit=5
+         ->  Index Only Scan using votes_p05_created_at_idx1 on votes_p05 votes_6 (actual time=0.009..0.015 rows=68 loops=1)
+               Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+               Heap Fetches: 37
+               Buffers: shared hit=5
+         ->  Index Only Scan using votes_p06_created_at_idx1 on votes_p06 votes_7 (actual time=0.006..0.016 rows=83 loops=1)
+               Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+               Heap Fetches: 75
+               Buffers: shared hit=5
+         ->  Index Only Scan using votes_p07_created_at_idx1 on votes_p07 votes_8 (actual time=0.007..0.014 rows=67 loops=1)
+               Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+               Heap Fetches: 67
+               Buffers: shared hit=5
+         ->  Index Only Scan using votes_p08_created_at_idx1 on votes_p08 votes_9 (actual time=0.007..0.014 rows=69 loops=1)
+               Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+               Heap Fetches: 69
+               Buffers: shared hit=5
+         ->  Index Only Scan using votes_p09_created_at_idx1 on votes_p09 votes_10 (actual time=0.010..0.017 rows=70 loops=1)
+               Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+               Heap Fetches: 23
+               Buffers: shared hit=5 read=1
+               I/O Timings: shared read=0.005
+         ->  Index Only Scan using votes_p10_created_at_idx1 on votes_p10 votes_11 (actual time=0.007..0.014 rows=76 loops=1)
+               Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+               Heap Fetches: 22
+               Buffers: shared hit=5
+         ->  Index Only Scan using votes_p11_created_at_idx1 on votes_p11 votes_12 (actual time=0.009..0.017 rows=69 loops=1)
+               Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+               Heap Fetches: 69
+               Buffers: shared hit=5
+         ->  Index Only Scan using votes_p12_created_at_idx1 on votes_p12 votes_13 (actual time=0.005..0.011 rows=67 loops=1)
+               Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+               Heap Fetches: 13
+               Buffers: shared hit=5
+         ->  Index Only Scan using votes_p13_created_at_idx1 on votes_p13 votes_14 (actual time=0.012..0.020 rows=70 loops=1)
+               Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+               Heap Fetches: 48
+               Buffers: shared hit=5 read=1
+               I/O Timings: shared read=0.004
+         ->  Index Only Scan using votes_p14_created_at_idx1 on votes_p14 votes_15 (actual time=0.007..0.015 rows=82 loops=1)
+               Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+               Heap Fetches: 82
+               Buffers: shared hit=5
+         ->  Index Only Scan using votes_p15_created_at_idx1 on votes_p15 votes_16 (actual time=0.006..0.014 rows=77 loops=1)
+               Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+               Heap Fetches: 77
+               Buffers: shared hit=5
+ Planning:
+   Buffers: shared hit=941 read=151
+   I/O Timings: shared read=3.215
+ Planning Time: 6.190 ms
+ Execution Time: 0.645 ms
+(77 rows)
+
+ROLLBACK
+=== 2. Partial vs full index for the closer job (Q5) ===
+BEGIN
+CREATE INDEX
+         relname         |  size   
+-------------------------+---------
+ exp_polls_status_expiry | 13 MB
+ polls_active_expiry_idx | 1120 kB
+(2 rows)
+
+ROLLBACK
+=== 3. Why votes cannot be partitioned by time: 1 vote per user would be lost ===
+BEGIN
+psql:/db/experiments.sql:30: ERROR:  unique constraint on partitioned table must include all partitioning columns
+DETAIL:  PRIMARY KEY constraint on table "exp_votes_by_time" lacks column "created_at" which is part of the partition key.
+ROLLBACK
+=== 4. Partition pruning: a hot-path query touches 1 partition of 16 ===
+                                  QUERY PLAN                                  
+------------------------------------------------------------------------------
+ HashAggregate
+   Group Key: votes.option_id
+   ->  Index Only Scan using votes_p11_pkey on votes_p11 votes
+         Index Cond: (poll_id = '79923e4c-2ef6-ae56-2015-5533d7725eca'::uuid)
+(4 rows)
+

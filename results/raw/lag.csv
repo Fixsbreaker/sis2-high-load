@@ -1,0 +1,4 @@
+experiment,variant,name,run,count,errors,rate_per_s,p50_ms,p95_ms,p99_ms,max_ms
+lag,s2,commit_to_replica_visible,1,273,0,13.7,1.123,33.977,130.193,594.489
+lag,s2,commit_to_replica_visible,2,276,0,13.8,1.612,33.339,85.132,618.486
+lag,s2,commit_to_replica_visible,3,258,0,12.9,1.404,43.543,80.882,543.844

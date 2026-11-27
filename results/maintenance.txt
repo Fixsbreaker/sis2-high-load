@@ -1,0 +1,21 @@
+run 1: s1 whole votes table      649.108 ms
+run 1: s2 all 16 partitions      508.517 ms
+run 1: s2 one partition (p00)    24.957 ms
+run 2: s1 whole votes table      402.152 ms
+run 2: s2 all 16 partitions      340.643 ms
+run 2: s2 one partition (p00)    25.997 ms
+run 3: s1 whole votes table      404.177 ms
+run 3: s2 all 16 partitions      341.718 ms
+run 3: s2 one partition (p00)    26.244 ms
+--- sizes polls_s0
+poll_options | 227 MB | indexes 54 MB | largest single index 54 MB
+polls | 73 MB | indexes 15 MB | largest single index 15 MB
+votes | 740 MB | indexes 472 MB | largest single index 472 MB
+--- sizes polls_s1
+poll_options | 254 MB | indexes 97 MB | largest single index 97 MB
+polls | 85 MB | indexes 36 MB | largest single index 19 MB
+votes | 730 MB | indexes 1201 MB | largest single index 641 MB
+--- sizes polls_s2
+poll_options | 254 MB | indexes 97 MB | largest single index 97 MB
+polls | 86 MB | indexes 36 MB | largest single index 20 MB
+votes | 743 MB | indexes 1201 MB | largest single index 42 MB

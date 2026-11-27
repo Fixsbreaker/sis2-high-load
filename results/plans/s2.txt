@@ -1,0 +1,394 @@
+==================== Q1_results ====================
+SELECT p.creator_id, p.title, p.status, p.created_at, p.expires_at, p.total_votes,
+       o.option_id, o.text, o.position, o.vote_count
+FROM polls p
+JOIN poll_options o ON o.poll_id = p.poll_id
+WHERE p.poll_id = $1
+ORDER BY o.position
+
+Sort  (cost=9.87..9.88 rows=5 width=126) (actual time=0.023..0.023 rows=5 loops=1)
+  Sort Key: o."position"
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=12
+  ->  Nested Loop  (cost=0.85..9.81 rows=5 width=126) (actual time=0.012..0.015 rows=5 loops=1)
+        Buffers: shared hit=12
+        ->  Index Scan using polls_pkey on polls p  (cost=0.42..2.64 rows=1 width=105) (actual time=0.006..0.006 rows=1 loops=1)
+              Index Cond: (poll_id = '79923e4c-2ef6-ae56-2015-5533d7725eca'::uuid)
+              Buffers: shared hit=4
+        ->  Index Scan using poll_options_pkey on poll_options o  (cost=0.43..7.12 rows=5 width=53) (actual time=0.006..0.008 rows=5 loops=1)
+              Index Cond: (poll_id = '79923e4c-2ef6-ae56-2015-5533d7725eca'::uuid)
+              Buffers: shared hit=8
+Settings: effective_cache_size = '1536MB', work_mem = '8MB', random_page_cost = '1.1', jit = 'off'
+Planning Time: 0.033 ms
+Execution Time: 0.041 ms
+
+==================== Q2_has_voted ====================
+SELECT option_id FROM votes WHERE poll_id = $1 AND user_id = $2
+
+Index Only Scan using votes_p11_user_id_created_at_poll_id_option_id_idx on votes_p11 votes  (cost=0.42..1.55 rows=1 width=4) (actual time=0.011..0.011 rows=1 loops=1)
+  Index Cond: (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid)
+  Filter: (poll_id = '79923e4c-2ef6-ae56-2015-5533d7725eca'::uuid)
+  Heap Fetches: 0
+  Buffers: shared hit=4
+Settings: effective_cache_size = '1536MB', work_mem = '8MB', random_page_cost = '1.1', jit = 'off'
+Planning Time: 0.027 ms
+Execution Time: 0.019 ms
+
+==================== Q3_recount ====================
+SELECT option_id, count(*) FROM votes WHERE poll_id = $1 GROUP BY option_id
+
+HashAggregate  (cost=156.50..156.56 rows=5 width=12) (actual time=0.730..0.731 rows=5 loops=1)
+  Group Key: votes.option_id
+  Batches: 1  Memory Usage: 24kB
+  Buffers: shared hit=40
+  ->  Index Only Scan using votes_p11_pkey on votes_p11 votes  (cost=0.42..130.87 rows=5128 width=4) (actual time=0.011..0.336 rows=5000 loops=1)
+        Index Cond: (poll_id = '79923e4c-2ef6-ae56-2015-5533d7725eca'::uuid)
+        Heap Fetches: 0
+        Buffers: shared hit=40
+Settings: effective_cache_size = '1536MB', work_mem = '8MB', random_page_cost = '1.1', jit = 'off'
+Planning Time: 0.033 ms
+Execution Time: 0.743 ms
+
+==================== Q4_user_history ====================
+SELECT poll_id, option_id, created_at FROM votes
+WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20
+
+Limit  (cost=25.08..25.12 rows=16 width=28) (actual time=0.113..0.115 rows=9 loops=1)
+  Buffers: shared hit=54
+  ->  Sort  (cost=25.08..25.12 rows=16 width=28) (actual time=0.112..0.114 rows=9 loops=1)
+        Sort Key: votes.created_at DESC
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=54
+        ->  Append  (cost=0.42..24.76 rows=16 width=28) (actual time=0.031..0.109 rows=9 loops=1)
+              Buffers: shared hit=54
+              ->  Index Only Scan using votes_p00_user_id_created_at_poll_id_option_id_idx on votes_p00 votes_1  (cost=0.42..1.54 rows=1 width=28) (actual time=0.023..0.023 rows=0 loops=1)
+                    Index Cond: (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid)
+                    Heap Fetches: 0
+                    Buffers: shared hit=3
+              ->  Index Only Scan using votes_p01_user_id_created_at_poll_id_option_id_idx on votes_p01 votes_2  (cost=0.42..1.54 rows=1 width=28) (actual time=0.008..0.008 rows=2 loops=1)
+                    Index Cond: (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid)
+                    Heap Fetches: 0
+                    Buffers: shared hit=4
+              ->  Index Only Scan using votes_p02_user_id_created_at_poll_id_option_id_idx on votes_p02 votes_3  (cost=0.42..1.54 rows=1 width=28) (actual time=0.009..0.009 rows=2 loops=1)
+                    Index Cond: (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid)
+                    Heap Fetches: 0
+                    Buffers: shared hit=4
+              ->  Index Only Scan using votes_p03_user_id_created_at_poll_id_option_id_idx on votes_p03 votes_4  (cost=0.42..1.54 rows=1 width=28) (actual time=0.004..0.004 rows=0 loops=1)
+                    Index Cond: (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid)
+                    Heap Fetches: 0
+                    Buffers: shared hit=3
+              ->  Index Only Scan using votes_p04_user_id_created_at_poll_id_option_id_idx on votes_p04 votes_5  (cost=0.42..1.54 rows=1 width=28) (actual time=0.005..0.005 rows=0 loops=1)
+                    Index Cond: (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid)
+                    Heap Fetches: 0
+                    Buffers: shared hit=3
+              ->  Index Only Scan using votes_p05_user_id_created_at_poll_id_option_id_idx on votes_p05 votes_6  (cost=0.42..1.54 rows=1 width=28) (actual time=0.005..0.005 rows=0 loops=1)
+                    Index Cond: (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid)
+                    Heap Fetches: 0
+                    Buffers: shared hit=3
+              ->  Index Only Scan using votes_p06_user_id_created_at_poll_id_option_id_idx on votes_p06 votes_7  (cost=0.42..1.54 rows=1 width=28) (actual time=0.004..0.004 rows=0 loops=1)
+                    Index Cond: (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid)
+                    Heap Fetches: 0
+                    Buffers: shared hit=3
+              ->  Index Only Scan using votes_p07_user_id_created_at_poll_id_option_id_idx on votes_p07 votes_8  (cost=0.42..1.54 rows=1 width=28) (actual time=0.006..0.006 rows=1 loops=1)
+                    Index Cond: (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid)
+                    Heap Fetches: 0
+                    Buffers: shared hit=4
+              ->  Index Only Scan using votes_p08_user_id_created_at_poll_id_option_id_idx on votes_p08 votes_9  (cost=0.42..1.54 rows=1 width=28) (actual time=0.005..0.005 rows=2 loops=1)
+                    Index Cond: (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid)
+                    Heap Fetches: 0
+                    Buffers: shared hit=4
+              ->  Index Only Scan using votes_p09_user_id_created_at_poll_id_option_id_idx on votes_p09 votes_10  (cost=0.42..1.54 rows=1 width=28) (actual time=0.005..0.005 rows=0 loops=1)
+                    Index Cond: (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid)
+                    Heap Fetches: 0
+                    Buffers: shared hit=3
+              ->  Index Only Scan using votes_p10_user_id_created_at_poll_id_option_id_idx on votes_p10 votes_11  (cost=0.42..1.54 rows=1 width=28) (actual time=0.006..0.006 rows=0 loops=1)
+                    Index Cond: (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid)
+                    Heap Fetches: 0
+                    Buffers: shared hit=3
+              ->  Index Only Scan using votes_p11_user_id_created_at_poll_id_option_id_idx on votes_p11 votes_12  (cost=0.42..1.54 rows=1 width=28) (actual time=0.005..0.006 rows=1 loops=1)
+                    Index Cond: (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid)
+                    Heap Fetches: 0
+                    Buffers: shared hit=4
+              ->  Index Only Scan using votes_p12_user_id_created_at_poll_id_option_id_idx on votes_p12 votes_13  (cost=0.42..1.54 rows=1 width=28) (actual time=0.005..0.005 rows=0 loops=1)
+                    Index Cond: (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid)
+                    Heap Fetches: 0
+                    Buffers: shared hit=3
+              ->  Index Only Scan using votes_p13_user_id_created_at_poll_id_option_id_idx on votes_p13 votes_14  (cost=0.42..1.54 rows=1 width=28) (actual time=0.005..0.005 rows=0 loops=1)
+                    Index Cond: (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid)
+                    Heap Fetches: 0
+                    Buffers: shared hit=3
+              ->  Index Only Scan using votes_p14_user_id_created_at_poll_id_option_id_idx on votes_p14 votes_15  (cost=0.42..1.54 rows=1 width=28) (actual time=0.005..0.005 rows=1 loops=1)
+                    Index Cond: (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid)
+                    Heap Fetches: 0
+                    Buffers: shared hit=4
+              ->  Index Only Scan using votes_p15_user_id_created_at_poll_id_option_id_idx on votes_p15 votes_16  (cost=0.42..1.54 rows=1 width=28) (actual time=0.005..0.005 rows=0 loops=1)
+                    Index Cond: (user_id = 'b5d123ed-f7f9-3623-81d8-cc81c80b1be9'::uuid)
+                    Heap Fetches: 0
+                    Buffers: shared hit=3
+Settings: effective_cache_size = '1536MB', work_mem = '8MB', random_page_cost = '1.1', jit = 'off'
+Planning Time: 0.180 ms
+Execution Time: 0.193 ms
+
+==================== Q5_expired ====================
+SELECT poll_id FROM polls WHERE status = 0 AND expires_at <= $1
+ORDER BY expires_at LIMIT 500
+
+Limit  (cost=0.29..84.40 rows=500 width=24) (actual time=0.011..0.231 rows=500 loops=1)
+  Buffers: shared hit=502
+  ->  Index Scan using polls_active_expiry_idx on polls  (cost=0.29..13467.42 rows=80060 width=24) (actual time=0.011..0.199 rows=500 loops=1)
+        Index Cond: (expires_at <= '2026-11-01 00:00:00+00'::timestamp with time zone)
+        Buffers: shared hit=502
+Settings: effective_cache_size = '1536MB', work_mem = '8MB', random_page_cost = '1.1', jit = 'off'
+Planning Time: 0.050 ms
+Execution Time: 0.267 ms
+
+==================== Q6_creator_polls ====================
+SELECT poll_id, title, status, total_votes, created_at FROM polls
+WHERE creator_id = $1 ORDER BY created_at DESC LIMIT 20
+
+Limit  (cost=0.42..12.70 rows=10 width=81) (actual time=0.008..0.012 rows=10 loops=1)
+  Buffers: shared hit=13
+  ->  Index Scan using polls_creator_idx on polls  (cost=0.42..12.70 rows=10 width=81) (actual time=0.008..0.011 rows=10 loops=1)
+        Index Cond: (creator_id = '0762982e-9485-275f-cf7b-959f2bb1a6e5'::uuid)
+        Buffers: shared hit=13
+Settings: effective_cache_size = '1536MB', work_mem = '8MB', random_page_cost = '1.1', jit = 'off'
+Planning Time: 0.018 ms
+Execution Time: 0.018 ms
+
+==================== Q7_recent_activity ====================
+SELECT count(*) FROM votes WHERE created_at >= $1 AND created_at < $2
+
+Aggregate  (cost=44465.40..44465.41 rows=1 width=8) (actual time=2.019..2.021 rows=1 loops=1)
+  Buffers: shared hit=279
+  ->  Append  (cost=3.31..44465.23 rows=65 width=0) (actual time=0.127..1.971 rows=1130 loops=1)
+        Buffers: shared hit=279
+        ->  Bitmap Heap Scan on votes_p00 votes_1  (cost=3.31..2762.14 rows=8 width=0) (actual time=0.126..0.131 rows=62 loops=1)
+              Recheck Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+              Rows Removed by Index Recheck: 1954
+              Heap Blocks: lossy=19
+              Buffers: shared hit=21
+              ->  Bitmap Index Scan on votes_p00_created_at_idx  (cost=0.00..3.31 rows=3416 width=0) (actual time=0.018..0.018 rows=190 loops=1)
+                    Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+                    Buffers: shared hit=2
+        ->  Bitmap Heap Scan on votes_p01 votes_2  (cost=3.31..2696.28 rows=1 width=0) (actual time=0.128..0.133 rows=75 loops=1)
+              Recheck Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+              Rows Removed by Index Recheck: 1511
+              Heap Blocks: lossy=15
+              Buffers: shared hit=17
+              ->  Bitmap Index Scan on votes_p01_created_at_idx  (cost=0.00..3.31 rows=3413 width=0) (actual time=0.018..0.018 rows=150 loops=1)
+                    Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+                    Buffers: shared hit=2
+        ->  Bitmap Heap Scan on votes_p02 votes_3  (cost=3.31..2749.96 rows=1 width=0) (actual time=0.096..0.102 rows=71 loops=1)
+              Recheck Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+              Rows Removed by Index Recheck: 1123
+              Heap Blocks: lossy=12
+              Buffers: shared hit=14
+              ->  Bitmap Index Scan on votes_p02_created_at_idx  (cost=0.00..3.31 rows=3411 width=0) (actual time=0.014..0.014 rows=120 loops=1)
+                    Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+                    Buffers: shared hit=2
+        ->  Bitmap Heap Scan on votes_p03 votes_4  (cost=3.31..2782.36 rows=1 width=0) (actual time=0.172..0.177 rows=65 loops=1)
+              Recheck Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+              Rows Removed by Index Recheck: 2945
+              Heap Blocks: lossy=29
+              Buffers: shared hit=31
+              ->  Bitmap Index Scan on votes_p03_created_at_idx  (cost=0.00..3.31 rows=3422 width=0) (actual time=0.014..0.014 rows=290 loops=1)
+                    Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+                    Buffers: shared hit=2
+        ->  Bitmap Heap Scan on votes_p04 votes_5  (cost=3.31..2764.56 rows=1 width=0) (actual time=0.103..0.107 rows=59 loops=1)
+              Recheck Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+              Rows Removed by Index Recheck: 1633
+              Heap Blocks: lossy=16
+              Buffers: shared hit=18
+              ->  Bitmap Index Scan on votes_p04_created_at_idx  (cost=0.00..3.31 rows=3414 width=0) (actual time=0.014..0.014 rows=160 loops=1)
+                    Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+                    Buffers: shared hit=2
+        ->  Bitmap Heap Scan on votes_p05 votes_6  (cost=3.31..2804.84 rows=9 width=0) (actual time=0.120..0.125 rows=68 loops=1)
+              Recheck Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+              Rows Removed by Index Recheck: 1360
+              Heap Blocks: lossy=14
+              Buffers: shared hit=16
+              ->  Bitmap Index Scan on votes_p05_created_at_idx  (cost=0.00..3.31 rows=3413 width=0) (actual time=0.016..0.016 rows=140 loops=1)
+                    Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+                    Buffers: shared hit=2
+        ->  Bitmap Heap Scan on votes_p06 votes_7  (cost=3.31..2809.79 rows=5 width=0) (actual time=0.256..0.263 rows=83 loops=1)
+              Recheck Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+              Rows Removed by Index Recheck: 3309
+              Heap Blocks: lossy=32
+              Buffers: shared hit=34
+              ->  Bitmap Index Scan on votes_p06_created_at_idx  (cost=0.00..3.31 rows=3424 width=0) (actual time=0.017..0.017 rows=320 loops=1)
+                    Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+                    Buffers: shared hit=2
+        ->  Bitmap Heap Scan on votes_p07 votes_8  (cost=3.31..2765.23 rows=1 width=0) (actual time=0.021..0.025 rows=67 loops=1)
+              Recheck Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+              Rows Removed by Index Recheck: 117
+              Heap Blocks: lossy=2
+              Buffers: shared hit=4
+              ->  Bitmap Index Scan on votes_p07_created_at_idx  (cost=0.00..3.31 rows=3406 width=0) (actual time=0.013..0.013 rows=20 loops=1)
+                    Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+                    Buffers: shared hit=2
+        ->  Bitmap Heap Scan on votes_p08 votes_9  (cost=3.31..2773.63 rows=10 width=0) (actual time=0.121..0.125 rows=69 loops=1)
+              Recheck Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+              Rows Removed by Index Recheck: 1945
+              Heap Blocks: lossy=19
+              Buffers: shared hit=21
+              ->  Bitmap Index Scan on votes_p08_created_at_idx  (cost=0.00..3.31 rows=3416 width=0) (actual time=0.014..0.014 rows=190 loops=1)
+                    Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+                    Buffers: shared hit=2
+        ->  Bitmap Heap Scan on votes_p09 votes_10  (cost=3.31..2820.80 rows=10 width=0) (actual time=0.141..0.146 rows=70 loops=1)
+              Recheck Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+              Rows Removed by Index Recheck: 1772
+              Heap Blocks: lossy=18
+              Buffers: shared hit=20
+              ->  Bitmap Index Scan on votes_p09_created_at_idx  (cost=0.00..3.31 rows=3416 width=0) (actual time=0.015..0.015 rows=180 loops=1)
+                    Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+                    Buffers: shared hit=2
+        ->  Bitmap Heap Scan on votes_p10 votes_11  (cost=3.31..2802.73 rows=1 width=0) (actual time=0.071..0.077 rows=76 loops=1)
+              Recheck Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+              Rows Removed by Index Recheck: 802
+              Heap Blocks: lossy=9
+              Buffers: shared hit=11
+              ->  Bitmap Index Scan on votes_p10_created_at_idx  (cost=0.00..3.31 rows=3411 width=0) (actual time=0.013..0.013 rows=90 loops=1)
+                    Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+                    Buffers: shared hit=2
+        ->  Bitmap Heap Scan on votes_p11 votes_12  (cost=3.31..2785.73 rows=1 width=0) (actual time=0.039..0.044 rows=69 loops=1)
+              Recheck Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+              Rows Removed by Index Recheck: 465
+              Heap Blocks: lossy=5
+              Buffers: shared hit=7
+              ->  Bitmap Index Scan on votes_p11_created_at_idx  (cost=0.00..3.31 rows=3408 width=0) (actual time=0.013..0.013 rows=50 loops=1)
+                    Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+                    Buffers: shared hit=2
+        ->  Bitmap Heap Scan on votes_p12 votes_13  (cost=3.31..2797.61 rows=1 width=0) (actual time=0.131..0.136 rows=67 loops=1)
+              Recheck Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+              Rows Removed by Index Recheck: 2193
+              Heap Blocks: lossy=22
+              Buffers: shared hit=24
+              ->  Bitmap Index Scan on votes_p12_created_at_idx  (cost=0.00..3.31 rows=3418 width=0) (actual time=0.015..0.015 rows=220 loops=1)
+                    Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+                    Buffers: shared hit=2
+        ->  Bitmap Heap Scan on votes_p13 votes_14  (cost=3.31..2784.76 rows=13 width=0) (actual time=0.200..0.205 rows=70 loops=1)
+              Recheck Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+              Rows Removed by Index Recheck: 2546
+              Heap Blocks: lossy=25
+              Buffers: shared hit=27
+              ->  Bitmap Index Scan on votes_p13_created_at_idx  (cost=0.00..3.31 rows=3420 width=0) (actual time=0.016..0.016 rows=250 loops=1)
+                    Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+                    Buffers: shared hit=2
+        ->  Bitmap Heap Scan on votes_p14 votes_15  (cost=3.31..2778.79 rows=1 width=0) (actual time=0.058..0.064 rows=82 loops=1)
+              Recheck Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+              Rows Removed by Index Recheck: 540
+              Heap Blocks: lossy=6
+              Buffers: shared hit=8
+              ->  Bitmap Index Scan on votes_p14_created_at_idx  (cost=0.00..3.31 rows=3409 width=0) (actual time=0.016..0.016 rows=60 loops=1)
+                    Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+                    Buffers: shared hit=2
+        ->  Bitmap Heap Scan on votes_p15 votes_16  (cost=3.31..2785.71 rows=1 width=0) (actual time=0.034..0.039 rows=77 loops=1)
+              Recheck Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+              Rows Removed by Index Recheck: 327
+              Heap Blocks: lossy=4
+              Buffers: shared hit=6
+              ->  Bitmap Index Scan on votes_p15_created_at_idx  (cost=0.00..3.31 rows=3408 width=0) (actual time=0.015..0.015 rows=40 loops=1)
+                    Index Cond: ((created_at >= '2026-10-31 23:55:00+00'::timestamp with time zone) AND (created_at < '2026-11-01 00:00:00+00'::timestamp with time zone))
+                    Buffers: shared hit=2
+Settings: effective_cache_size = '1536MB', work_mem = '8MB', random_page_cost = '1.1', jit = 'off'
+Planning:
+  Buffers: shared hit=16
+Planning Time: 0.195 ms
+Execution Time: 2.098 ms
+
+==================== W1_save_vote_batch_1500 ====================
+WITH incoming AS (
+    SELECT * FROM unnest($1::uuid[], $2::uuid[], $3::int[], $4::timestamptz[])
+        AS t(poll_id, user_id, option_id, created_at)
+), inserted AS (
+    INSERT INTO votes (poll_id, user_id, option_id, created_at)
+    SELECT poll_id, user_id, option_id, created_at FROM incoming ORDER BY poll_id, user_id
+    ON CONFLICT (poll_id, user_id) DO NOTHING
+    RETURNING poll_id, option_id
+), per_option AS (
+    SELECT poll_id, option_id, count(*) AS n FROM inserted GROUP BY poll_id, option_id
+), updated_options AS (
+    UPDATE poll_options o SET vote_count = o.vote_count + d.n
+    FROM per_option d WHERE o.poll_id = d.poll_id AND o.option_id = d.option_id
+), updated_polls AS (
+    UPDATE polls p SET total_votes = p.total_votes + d.n
+    FROM (SELECT poll_id, sum(n) AS n FROM per_option GROUP BY poll_id) d
+    WHERE p.poll_id = d.poll_id
+)
+SELECT count(*) FROM inserted
+
+Aggregate  (cost=1235.80..1235.81 rows=1 width=8) (actual time=86.620..86.623 rows=1 loops=1)
+  Buffers: shared hit=18405 read=2883 dirtied=3062 written=14
+  I/O Timings: shared read=48.578 write=0.126
+  CTE inserted
+    ->  Insert on votes  (cost=94.14..97.89 rows=1500 width=44) (actual time=1.064..86.093 rows=1500 loops=1)
+          Conflict Resolution: NOTHING
+          Conflict Arbiter Indexes: votes_pkey
+          Tuples Inserted: 1500
+          Conflicting Tuples: 0
+          Buffers: shared hit=18405 read=2883 dirtied=3062 written=14
+          I/O Timings: shared read=48.578 write=0.126
+          ->  Sort  (cost=94.14..97.89 rows=1500 width=44) (actual time=0.629..0.806 rows=1500 loops=1)
+                Sort Key: t.poll_id, t.user_id
+                Sort Method: quicksort  Memory: 154kB
+                Buffers: shared hit=3
+                ->  Function Scan on t  (cost=0.01..15.01 rows=1500 width=44) (actual time=0.221..0.356 rows=1500 loops=1)
+  CTE per_option
+    ->  HashAggregate  (cost=41.25..43.25 rows=200 width=28) (actual time=0.366..0.475 rows=1385 loops=1)
+          Group Key: inserted_1.poll_id, inserted_1.option_id
+          Batches: 1  Memory Usage: 337kB
+          ->  CTE Scan on inserted inserted_1  (cost=0.00..30.00 rows=1500 width=20) (actual time=0.000..0.070 rows=1500 loops=1)
+  CTE updated_options
+    ->  Update on poll_options o  (cost=0.43..532.91 rows=0 width=0) (actual time=130.107..130.107 rows=0 loops=1)
+          Buffers: shared hit=7194 read=2501 dirtied=1358
+          I/O Timings: shared read=114.132
+          ->  Nested Loop  (cost=0.43..532.91 rows=5 width=66) (actual time=0.188..123.764 rows=1385 loops=1)
+                Buffers: shared hit=3039 read=2501
+                I/O Timings: shared read=114.132
+                ->  CTE Scan on per_option d  (cost=0.00..4.00 rows=200 width=80) (actual time=0.005..0.569 rows=1385 loops=1)
+                ->  Index Scan using poll_options_pkey on poll_options o  (cost=0.43..2.64 rows=1 width=34) (actual time=0.088..0.088 rows=1 loops=1385)
+                      Index Cond: ((poll_id = d.poll_id) AND (option_id = d.option_id))
+                      Buffers: shared hit=3039 read=2501
+                      I/O Timings: shared read=114.132
+  CTE updated_polls
+    ->  Update on polls p  (cost=5.42..528.00 rows=0 width=0) (actual time=124.189..124.189 rows=0 loops=1)
+          Buffers: shared hit=6178 read=1681 dirtied=1082
+          I/O Timings: shared read=80.080
+          ->  Nested Loop  (cost=5.42..528.00 rows=200 width=86) (actual time=1.033..89.929 rows=1122 loops=1)
+                Buffers: shared hit=2809 read=1679
+                I/O Timings: shared read=79.889
+                ->  Subquery Scan on d_1  (cost=5.00..9.50 rows=200 width=120) (actual time=0.954..1.827 rows=1122 loops=1)
+                      ->  HashAggregate  (cost=5.00..7.50 rows=200 width=48) (actual time=0.948..1.491 rows=1122 loops=1)
+                            Group Key: per_option.poll_id
+                            Batches: 1  Memory Usage: 337kB
+                            ->  CTE Scan on per_option  (cost=0.00..4.00 rows=200 width=24) (actual time=0.367..0.688 rows=1385 loops=1)
+                ->  Index Scan using polls_pkey on polls p  (cost=0.42..2.58 rows=1 width=30) (actual time=0.077..0.077 rows=1 loops=1122)
+                      Index Cond: (poll_id = d_1.poll_id)
+                      Buffers: shared hit=2809 read=1679
+                      I/O Timings: shared read=79.889
+  ->  CTE Scan on inserted  (cost=0.00..30.00 rows=1500 width=0) (actual time=1.064..86.454 rows=1500 loops=1)
+        Buffers: shared hit=18405 read=2883 dirtied=3062 written=14
+        I/O Timings: shared read=48.578 write=0.126
+Settings: effective_cache_size = '1536MB', work_mem = '8MB', random_page_cost = '1.1', jit = 'off'
+Planning:
+  Buffers: shared hit=25 read=3
+  I/O Timings: shared read=0.077
+Planning Time: 0.315 ms
+Trigger for constraint votes_poll_id_fkey on votes_p15: time=1.273 calls=94
+Trigger for constraint votes_poll_id_fkey on votes_p08: time=1.002 calls=101
+Trigger for constraint votes_poll_id_fkey on votes_p05: time=0.958 calls=102
+Trigger for constraint votes_poll_id_fkey on votes_p07: time=0.827 calls=85
+Trigger for constraint votes_poll_id_fkey on votes_p09: time=1.058 calls=112
+Trigger for constraint votes_poll_id_fkey on votes_p14: time=0.958 calls=99
+Trigger for constraint votes_poll_id_fkey on votes_p03: time=1.009 calls=97
+Trigger for constraint votes_poll_id_fkey on votes_p00: time=0.910 calls=94
+Trigger for constraint votes_poll_id_fkey on votes_p06: time=0.971 calls=103
+Trigger for constraint votes_poll_id_fkey on votes_p10: time=0.969 calls=97
+Trigger for constraint votes_poll_id_fkey on votes_p11: time=0.895 calls=94
+Trigger for constraint votes_poll_id_fkey on votes_p02: time=0.849 calls=87
+Trigger for constraint votes_poll_id_fkey on votes_p12: time=0.839 calls=86
+Trigger for constraint votes_poll_id_fkey on votes_p13: time=0.891 calls=93
+Trigger for constraint votes_poll_id_fkey on votes_p04: time=0.905 calls=95
+Trigger for constraint votes_poll_id_fkey on votes_p01: time=0.603 calls=61
+Execution Time: 356.333 ms
+

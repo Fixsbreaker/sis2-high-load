@@ -1,0 +1,6 @@
+date: 2026-11-27T16:24:29Z
+host: Apple M1 Pro, 10 CPUs
+docker: 28.5.1, 10 CPUs, 8218034176 bytes
+postgres: 16.15
+go version go1.25.2 darwin/arm64
+runs: 3

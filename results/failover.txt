@@ -1,0 +1,4 @@
+  reads repeated on the primary: 61032
+  replica        replica_stopped_midway       ALL                  n=167660  err=0       11177.3/s  p50=5.191     p95=8.294     p99=14.479    ms
+  replica        replica_stopped_midway       lag_tolerant         n=114770  err=0        7651.3/s  p50=5.344     p95=8.611     p99=25.001    ms
+  replica        replica_stopped_midway       primary_only         n=52890   err=0        3526.0/s  p50=4.618     p95=7.580     p99=11.335    ms

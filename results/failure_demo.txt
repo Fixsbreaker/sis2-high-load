@@ -1,0 +1,13 @@
+1. The worker is down: votes are accepted and wait in Kafka
+   accepted 20, rows in PostgreSQL: 0
+   worker started, rows in PostgreSQL: 20
+2. Redis and the service restart: the voters survive
+   user-1 votes 2 -> HTTP 409 {"error":"user has already voted for a different option in this poll"}
+3. Kafka is down: the vote is not acknowledged
+   late-voter votes 2 -> HTTP 503 {"error":"service temporarily unavailable, retry the request"}
+   rows in PostgreSQL: 20
+   Kafka is back, the client retries the same vote
+   retry -> {"poll_id":"48f7465a-094f-4580-9dbd-3ba9773972d4","option_id":2,"total_votes":21,"idempote
+   rows in PostgreSQL: 21 (the replay published the lost event, counted once)
+counters: total_votes=21
+PASS

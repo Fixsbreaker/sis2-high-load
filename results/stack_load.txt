@@ -1,0 +1,15 @@
+== run 1: 3,000 votes/s + 15,000 reads/s for 30 s
+votes  ok=90000   failed=0         3000/s  p50=3.96 ms  p95=10.27 ms  p99=16.27 ms  max=48.6 ms
+reads  ok=450004  failed=0        15000/s  p50=1.76 ms  p95=5.48 ms  p99=10.61 ms  max=65.0 ms
+PostgreSQL: 90000 vote rows, counters sum 90000, acknowledged by the service 90000; checked 0.6 s after the load ended
+OK: no acknowledged vote is missing
+== run 2: 3,000 votes/s + 15,000 reads/s for 30 s
+votes  ok=90000   failed=0         3000/s  p50=3.61 ms  p95=9.34 ms  p99=15.13 ms  max=46.0 ms
+reads  ok=450004  failed=0        15000/s  p50=1.68 ms  p95=4.93 ms  p99=9.65 ms  max=40.3 ms
+PostgreSQL: 90000 vote rows, counters sum 90000, acknowledged by the service 90000; checked 0.4 s after the load ended
+OK: no acknowledged vote is missing
+== run 3: 3,000 votes/s + 15,000 reads/s for 30 s
+votes  ok=90000   failed=0         3000/s  p50=3.73 ms  p95=9.49 ms  p99=15.40 ms  max=31.5 ms
+reads  ok=450004  failed=0        15000/s  p50=1.73 ms  p95=5.16 ms  p99=10.95 ms  max=35.8 ms
+PostgreSQL: 90000 vote rows, counters sum 90000, acknowledged by the service 90000; checked 0.4 s after the load ended
+OK: no acknowledged vote is missing
